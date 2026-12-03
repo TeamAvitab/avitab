@@ -382,13 +382,15 @@ void OverlayedMap::drawNavWorldOverlays() {
     double marginDegrees = (double)MAX_ILS_RANGE_NM / MAX_NM_PER_DEGREE;
     auto searchMin = world::Location::fromGCS(swCorner.latDegrees() - marginDegrees, leftEdge - marginDegrees);
     auto searchMax = world::Location::fromGCS(neCorner.latDegrees() + marginDegrees, rightEdge + marginDegrees);
+    auto densityMin = world::Location::fromGCS(densitySW.latDegrees() - marginDegrees, densitySW.lonDegrees() - marginDegrees);
+    auto densityMax = world::Location::fromGCS(densityNE.latDegrees() + marginDegrees, densityNE.lonDegrees() + marginDegrees);
 
     // Find out what is the likely maximum density of the area being shown, and use this value
     // to configure filters for the node search and graphic/text drawing styles.
-    maxNodeDensity = navWorld->maxDensity(searchMin, searchMax);
+    maxNodeDensity = navWorld->maxDensity(densityMin, densityMax);
     LOG_INFO(DBG_OVERLAYS,"Estimating %d nodes in (%0.2f,%0.2f) -> (%0.2f,%0.2f)",
-                    maxNodeDensity, searchMin.lonDegrees(), searchMin.latDegrees(),
-                    searchMax.lonDegrees(), searchMax.latDegrees());
+                    maxNodeDensity, densityMin.lonDegrees(), densityMin.latDegrees(),
+                    densityMax.lonDegrees(), densityMax.latDegrees());
     if (maxNodeDensity > MAX_VISIT_OBJECTS_IN_FRAME) {
         return;
     }
@@ -616,7 +618,15 @@ void OverlayedMap::updateMapAttributes()
     double diagonalPixels = sqrt(pow(mapImage->getWidth(), 2) + pow(mapImage->getHeight(), 2));
     double kmPerPixel = (swCorner.surfaceDistanceTo(neCorner) / diagonalPixels) / 1000;
     mapScaleNMperPixel = kmPerPixel * world::KM_TO_NM;
-    mapWidthNM = mapScaleNMperPixel * mapImage->getWidth();
+    // track-up enlarges mapImage to cover the rotated view, but the level of detail
+    // must be the same as for a north-up map
+    auto target = stitcher->getTargetImage();
+    int size = std::max(target->getWidth(), target->getHeight());
+    int cx = mapImage->getWidth() / 2;
+    int cy = mapImage->getHeight() / 2;
+    densitySW = pixelToLocation(cx - size / 2, cy + size / 2 - 1);
+    densityNE = pixelToLocation(cx + size / 2 - 1, cy - size / 2);
+    mapWidthNM = mapScaleNMperPixel * size;
 }
 
 world::Location OverlayedMap::pixelToLocation(int px, int py) const {
