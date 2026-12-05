@@ -87,10 +87,11 @@ void XPlaneAvionicsDevice::create() {
         return xplm_CursorDefault;
     };
     params.keyboardCallback = nullptr;
-    // Tablet display is always-on: ignore the aircraft's rheostat/ambient/bus voltage
-    // Brightness is set by the Brightness Slider
+    // Tablet display is always-on: ignore the aircraft's rheostat and bus voltage
+    // Brightness is determined by the Brightness Slider and ambient factor
     params.brightnessCallback = [] (float rheo, float ambient, float busVoltsRatio, void *ref) -> float {
-        return reinterpret_cast<XPlaneAvionicsDevice *>(ref)->common.brightness;
+        float nightMin = 0.15;
+        return reinterpret_cast<XPlaneAvionicsDevice *>(ref)->common.brightness * (nightMin + (1.0f - nightMin) * ambient);
     };
     params.deviceID = deviceIdStr;
     params.deviceName = deviceNameStr;
