@@ -25,6 +25,18 @@ The directory `install` will be created containing the X-Plane plugin package an
 
 Read on if you require further detailed explanation.
 
+## Automated ChartService tests
+
+After configuring a debug build, build and run the offline regression tests with:
+
+```sh
+cmake --build build/debug --target avitab_chart_service_test
+ctest --test-dir build/debug -R '^chart_service_' --output-on-failure
+```
+
+The tests use temporary calibration directories and an empty remote georeference URL list.
+They do not require X-Plane or chart-provider credentials.
+
 ## Why the build system has been changed
 
 The Avitab team is working towards supporting a wider range of compilers and toolsets and improving the build system. To assist with this goal, the CMake build scripts have been completely updated.
