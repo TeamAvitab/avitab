@@ -17,7 +17,9 @@
  */
 #pragma once
 
+#include "sim/xplane/DataRefExport.h"
 #include <XPLM/XPLMDisplay.h>
+#include <memory>
 
 struct XPlaneUiSharedData;
 class XPlaneCockpitPanel;
@@ -56,4 +58,7 @@ private:
     DestroyAvionicsPtr destroyAvionics = nullptr;
 
     XPLMAvionicsID deviceHandle = nullptr;
+
+    // lets other plugins know whether the device exists
+    std::unique_ptr<xdata::DataRefExport<int>> supportedRef;
 };
