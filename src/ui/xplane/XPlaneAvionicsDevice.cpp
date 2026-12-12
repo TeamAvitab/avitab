@@ -36,6 +36,9 @@ XPlaneAvionicsDevice::XPlaneAvionicsDevice(XPlaneUiSharedData & sd, XPlaneCockpi
         createAvionics = (CreateAvionicsPtr) XPLMFindSymbol("XPLMCreateAvionicsEx");
         destroyAvionics = (DestroyAvionicsPtr) XPLMFindSymbol("XPLMDestroyAvionics");
     }
+
+    supportedRef = std::make_unique<xdata::DataRefExport<int>>("avitab/avionics_device_supported", this,
+        [] (void *self) { return reinterpret_cast<XPlaneAvionicsDevice *>(self)->isActive() ? 1 : 0; });
 }
 
 XPlaneAvionicsDevice::~XPlaneAvionicsDevice() {
