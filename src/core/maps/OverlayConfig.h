@@ -27,7 +27,7 @@ namespace maps {
 
 struct OverlayConfig : public avitab::ConfigBase {
     OverlayConfig();
-    void disable();
+    void disable_navaids();
     bool drawMyAircraft = true;
     bool drawOtherAircraft = true;
     uint32_t colorOtherAircraftBelow;
