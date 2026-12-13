@@ -79,9 +79,7 @@ OverlayConfig::OverlayConfig() {
     }
 }
 
-void OverlayConfig::disable() {
-    drawMyAircraft = false;
-    drawOtherAircraft = false;
+void OverlayConfig::disable_navaids() {
     drawAirports = false;
     drawAirstrips = false;
     drawHeliportsSeaports = false;
