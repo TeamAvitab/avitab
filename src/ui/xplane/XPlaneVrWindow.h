@@ -27,6 +27,7 @@ public:
     void create() override;
     void destroy() override;
     void reposition() override;
+    void onPlaneLoad() override;
 
 protected:
     // these are the callbacks registered for the X-Plane window
@@ -34,9 +35,15 @@ protected:
     XPLMCursorStatus getCursor(int x, int y) { return xplm_CursorDefault; }
 
     void getWindowGeometry(int &left, int &top, int &right, int &bottom) override;
-    void onWindowMoved(int left, int top, int right, int bottom) override;
+    const char *windowType() override { return "VR"; }
+    void onWindowResizing() override;
+
+    int &winLeft() override { return ignored; }
+    int &winTop() override { return ignored; }
 
 private:
     int winCheckTimer;
+    int ignored;
+    bool deferReposition;
 
 };

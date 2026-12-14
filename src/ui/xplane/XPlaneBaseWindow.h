@@ -32,15 +32,22 @@ public:
     virtual void create() = 0;
     virtual void destroy() = 0;
     virtual void reposition();
+    virtual void onPlaneLoad() { }
 
     bool isActive();
     void watchdog();
 
 protected:
     void render();
-    bool updateWindowGeometry();
+    void updateWindowGeometry();
+
     virtual void getWindowGeometry(int &left, int &top, int &right, int &bottom) = 0;
-    virtual void onWindowMoved(int left, int top, int right, int bottom) = 0;
+    virtual const char *windowType() = 0;
+    virtual void onWindowResizing() = 0;
+
+    virtual int &winLeft() = 0;
+    virtual int &winTop() = 0;
+    void fixAspectRatio();
 
     int onLeftClick(int x, int y, XPLMMouseStatus status);
     int onMouseWheel(int x, int y, int wheel, int clicks);
@@ -53,7 +60,5 @@ protected:
     XPLMWindowID winHandle;
     int winWidth, winHeight;
     int noDrawWatchdog;
-    // most recently observed window geometry
-    int winLeft, winTop, winRight, winBottom;
 
 };

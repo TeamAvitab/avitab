@@ -108,8 +108,10 @@ PLUGIN_API void XPluginReceiveMessage(XPLMPluginID src, int msg, void *inParam) 
         } catch (const std::exception &e) {
             logger::error("Exception in XPluginReceiveMessage: %s", e.what());
         }
-    } else if ((msg == XPLM_MSG_ENTERED_VR) || (msg == XPLM_MSG_EXITING_VR)) {
-        uiDriver->onVRswitch();
+    } else if (msg == XPLM_MSG_ENTERED_VR) {
+        uiDriver->onVRswitch(true);
+    } else if (msg == XPLM_MSG_EXITING_VR) {
+        uiDriver->onVRswitch(false);
     }
 }
 

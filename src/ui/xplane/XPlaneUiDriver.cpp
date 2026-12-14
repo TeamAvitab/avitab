@@ -24,9 +24,10 @@
 
 
 XPlaneUiDriver::XPlaneUiDriver()
-:   isVrEnabled("sim/graphics/VR/enabled", false),
-    appCloseRequested(false)
+:   appCloseRequested(false)
 {
+    xdata::DataRefImport<bool> initialVrState("sim/graphics/VR/enabled", false);
+    isVrEnabled = initialVrState;
 }
 
 XPlaneUiDriver::~XPlaneUiDriver() {
@@ -135,17 +136,14 @@ void XPlaneUiDriver::resetWindowPosition() {
 }
 
 void XPlaneUiDriver::onPlaneLoad(const std::filesystem::path & aircraftDir) {
-    if (isVrEnabled && currentWindow->isActive()) {
-        // in VR mode the window is re-opened to force repositioning in the new 3D arena
-        currentWindow->destroy();
-        currentWindow->create();
-    }
+    currentWindow->onPlaneLoad();
     // notify the cockpit panel that the plane has changed
     cockpitPanel->onPlaneLoad(aircraftDir);
 }
 
-void XPlaneUiDriver::onVRswitch() {
-    logger::info("VR mode switch notified: now %d", isVrEnabled);
+void XPlaneUiDriver::onVRswitch(bool enteringVR) {
+    logger::info("VR mode switch notified: now %d", enteringVR);
+    isVrEnabled = enteringVR;
     auto active = currentWindow->isActive();
     currentWindow->destroy();
     currentWindow = isVrEnabled ? static_cast<XPlaneBaseWindow *>(vrWindow.get()) : static_cast<XPlaneBaseWindow *>(monitorWindow.get());
@@ -218,8 +216,6 @@ float XPlaneUiDriver::getBrightness() {
     return sharedData.brightness;
 }
 
-
-
 void XPlaneUiSharedData::correctRatio(int &left, int &top, int& right, int& bottom, bool center) {
     int curWidth = right - left;
     int curHeight = top - bottom;
@@ -260,14 +256,4 @@ void XPlaneUiSharedData::redrawTexture() {
         textureNeedsRedraw = false;
     }
 }
-
-
-
-
-
-
-
-
-
-
 

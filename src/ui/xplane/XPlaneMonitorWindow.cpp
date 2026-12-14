@@ -35,6 +35,7 @@ XPlaneMonitorWindow::XPlaneMonitorWindow(XPlaneUiSharedData &data)
 }
 
 void XPlaneMonitorWindow::create() {
+    //logger::verbose("XPlaneMonitorWindow::create() wh=%lx", winHandle);
     assert(!winHandle);
     if (winHandle) return;
 
@@ -49,6 +50,7 @@ void XPlaneMonitorWindow::create() {
     auto wr = winCreateLeft + winWidth;
     wr = std::max(wr, sLeft + 40);
     winCreateLeft = wr - winWidth;
+    //logger::verbose("  l,t,w,h(%d,%d,%d,%d)", winCreateLeft, winCreateTop, winWidth, winHeight);
 
     // Create an XPlane desktop (floating) window
     XPLMCreateWindow_t cwp;
@@ -90,10 +92,11 @@ void XPlaneMonitorWindow::create() {
 }
 
 void XPlaneMonitorWindow::destroy() {
+    //logger::verbose("XPlaneMonitorWindow::destroy() wh=%lx", winHandle);
     if (!winHandle) return;
 
-    winCreateLeft = winLeft;
-    winCreateTop = winTop;
+    winCreateLeft = xpWinLeft;
+    winCreateTop = xpWinTop;
     winPoppedOut = false;
 
     XPLMDestroyWindow(winHandle);
@@ -101,6 +104,7 @@ void XPlaneMonitorWindow::destroy() {
 }
 
 void XPlaneMonitorWindow::reposition() {
+    //logger::verbose("XPlaneMonitorWindow::reposition() wh=%lx", winHandle);
     if (winHandle) {
         destroy();
     }
@@ -120,8 +124,8 @@ void XPlaneMonitorWindow::extract_config(nlohmann::json &cfg) {
 
 void XPlaneMonitorWindow::update_config(nlohmann::json &cfg) {
     bool visible  = isActive();
-    cfg["left"] = visible ? winLeft : winCreateLeft;
-    cfg["top"] = visible ? winTop : winCreateTop;
+    cfg["left"] = visible ? xpWinLeft : winCreateLeft;
+    cfg["top"] = visible ? xpWinTop : winCreateTop;
     cfg["popped"] = winPoppedOut;
 }
 
@@ -141,25 +145,10 @@ void XPlaneMonitorWindow::onDraw()
     }
 
     // check the window position and size. don't need to do this every frame, to keep the overheads down
-    if (++winCheckTimer > 30) {
+    if (++winCheckTimer > 10) {
         winCheckTimer = 0;
-        auto sizeChanged = updateWindowGeometry();
-
-        // maintain the aspect ratio (TODO - remove this when proper resizing is supported)
-        float xScale = (float)winWidth / avitab::UiDriverBase::INITIAL_WIDTH;
-        float yScale = (float)winHeight / avitab::UiDriverBase::INITIAL_HEIGHT;
-        float scale = (xScale + yScale) / 2;
-        int adjustedWidth = (int)(avitab::UiDriverBase::INITIAL_WIDTH * scale);
-        int adjustedHeight = (int)(avitab::UiDriverBase::INITIAL_HEIGHT * scale);
-        if (winPoppedOut) {
-            XPLMSetWindowGeometryOS(winHandle, osWinLeft, osWinTop, osWinLeft + adjustedWidth, osWinTop - adjustedHeight);
-        } else {
-            XPLMSetWindowGeometry(winHandle, winLeft, winTop, winLeft + adjustedWidth, winTop - adjustedHeight);
-        }
-
-        if (sizeChanged) {
-            // TODO - if/when we support change of window size then notify here
-        }
+        winPoppedOut = XPLMWindowIsPoppedOut(winHandle);
+        updateWindowGeometry(); // calls onWindowResizing() if changed
     }
 
     render();
@@ -173,13 +162,17 @@ void XPlaneMonitorWindow::getWindowGeometry(int &l, int &t, int &r, int &b) {
     }
 }
 
-void XPlaneMonitorWindow::onWindowMoved(int l, int t, int r, int b) {
-    winPoppedOut = XPLMWindowIsPoppedOut(winHandle);
+void XPlaneMonitorWindow::onWindowResizing() {
+    // maintain the aspect ratio (TODO - remove this when proper resizing is supported)
+    fixAspectRatio();
     if (winPoppedOut) {
-        osWinLeft = l; osWinTop = t; osWinRight = r; osWinBottom = b;
+        XPLMSetWindowGeometryOS(winHandle, osWinLeft, osWinTop, osWinLeft + winWidth, osWinTop - winHeight);
     } else {
-        winLeft = l; winTop = t; winRight = r; winBottom = b;
+        XPLMSetWindowGeometry(winHandle, xpWinLeft, xpWinTop, xpWinLeft + winWidth, xpWinTop - winHeight);
     }
+
+    // TODO - if/when we support change of window size then notify here
+
 }
 
 std::pair<int, int> XPlaneMonitorWindow::screenCentre(int& l, int& t, int& r, int& b)
