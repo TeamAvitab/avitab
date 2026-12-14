@@ -25,13 +25,14 @@
 
 XPlaneVrWindow::XPlaneVrWindow(XPlaneUiSharedData &data)
 :   XPlaneBaseWindow(data),
-    winCheckTimer(0)
+    winCheckTimer(0),
+    deferReposition(false)
 {
     logger::info("XPlaneVrWindow::XPlaneVrWindow()");
 }
 
 void XPlaneVrWindow::create() {
-    logger::warn("TESTING XPlaneVrWindow::create()");
+    //logger::verbose("XPlaneVrWindow::create() wh=%lx", winHandle);
     assert(!winHandle);
     if (winHandle) return;
 
@@ -65,16 +66,15 @@ void XPlaneVrWindow::create() {
     XPLMSetWindowPositioningMode(winHandle, xplm_WindowVR, -1);
     XPLMSetWindowTitle(winHandle, "Aviator's Tablet " AVITAB_VERSION_STR);
     XPLMSetWindowGeometryVR(winHandle, avitab::UiDriverBase::INITIAL_WIDTH, avitab::UiDriverBase::INITIAL_HEIGHT);
-    // In VR window resizing is currently disabled.
-    // The same effect can be achieved by moving the window's distance from the 'eyes',
-    // and this simplifies maintaining the aspect ratio.
+    // limit window resizing between half and double (for each dimension)
     XPLMSetWindowResizingLimits(winHandle,
-        avitab::UiDriverBase::INITIAL_WIDTH, avitab::UiDriverBase::INITIAL_HEIGHT,
-        avitab::UiDriverBase::INITIAL_WIDTH, avitab::UiDriverBase::INITIAL_HEIGHT);
+        avitab::UiDriverBase::INITIAL_WIDTH / 2, avitab::UiDriverBase::INITIAL_HEIGHT / 2,
+        avitab::UiDriverBase::INITIAL_WIDTH * 2, avitab::UiDriverBase::INITIAL_HEIGHT * 2);
     XPLMSetWindowIsVisible(winHandle, 1);
 }
 
 void XPlaneVrWindow::destroy() {
+    //logger::verbose("XPlaneVrWindow::destroy() wh=%lx", winHandle);
     if (!winHandle) return;
 
     XPLMDestroyWindow(winHandle);
@@ -82,11 +82,16 @@ void XPlaneVrWindow::destroy() {
 }
 
 void XPlaneVrWindow::reposition() {
+    //logger::verbose("XPlaneVrWindow::reposition() wh=%lx", winHandle);
     if (winHandle) {
         destroy();
     }
     XPlaneBaseWindow::reposition();
     create();
+}
+
+void XPlaneVrWindow::onPlaneLoad() {
+    deferReposition = isActive();
 }
 
 void XPlaneVrWindow::onDraw()
@@ -97,21 +102,29 @@ void XPlaneVrWindow::onDraw()
     noDrawWatchdog = 0;
 
     // check the window position and size. don't need to do this every frame, to keep the overheads down
-    if (++winCheckTimer > 30) {
+    if (++winCheckTimer > 10) {
         winCheckTimer = 0;
-        auto sizeChanged = updateWindowGeometry();
-        // TODO - if/when we support change of window aspect ratio then handle that here
+        if (deferReposition) {
+            deferReposition = false;
+            reposition();
+        } else {
+            updateWindowGeometry();
+        }
     }
 
     render();
 }
 
 void XPlaneVrWindow::getWindowGeometry(int &l, int &t, int &r, int &b) {
-    XPLMGetWindowGeometryVR(winHandle, &r, &b);
-    l = winLeft;
-    t = winTop;
+    l = b = 0; // pretend the window is always anchored at 0,0
+    XPLMGetWindowGeometryVR(winHandle, &r, &t);
 }
 
-void XPlaneVrWindow::onWindowMoved(int l, int t, int r, int b) {
-    winLeft = l; winTop = t; winRight = r; winBottom = b;
+void XPlaneVrWindow::onWindowResizing() {
+    // maintain the aspect ratio (TODO - remove this when proper resizing is supported)
+    fixAspectRatio();
+    XPLMSetWindowGeometryVR(winHandle, winWidth, winHeight);
+
+    // TODO - if/when we support change of window size then notify here
+
 }
