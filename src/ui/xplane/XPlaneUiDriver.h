@@ -78,7 +78,7 @@ public:
     void toggleTablet();
     void resetWindowPosition();
     void onPlaneLoad(const std::filesystem::path & aircraftDir);
-    void onVRswitch();
+    void onVRswitch(bool enteringVR);
 
     bool isHeaderAppHidden();
     
@@ -104,7 +104,7 @@ private:
 private:
     std::shared_ptr<avitab::Settings> settings;
 
-    xdata::DataRefImport<bool> isVrEnabled;
+    bool isVrEnabled;
 
     XPlaneUiSharedData sharedData;
 
