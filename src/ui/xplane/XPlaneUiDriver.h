@@ -22,6 +22,7 @@
 #include "sim/xplane/DataRefExport.h"
 #include "XPlaneMonitorWindow.h"
 #include "XPlaneVrWindow.h"
+#include "XPlaneAvionicsDevice.h"
 #include "XPlaneCockpitPanel.h"
 #include <atomic>
 #include <filesystem>
@@ -56,6 +57,12 @@ struct XPlaneUiSharedData {
     std::unique_ptr<xdata::DataRefExport<float>> brightnessRef;
     float brightness = 1.0;
 
+    // These datarefs apply to both panel and avionics device and can be controlled by
+    // the integrating aircraft. Each has a corresponding native variable.
+    std::unique_ptr<xdata::DataRefExport<int>> panelPoweredRef, panelEnabledRef;
+    int panelPowered = 0, panelEnabled = 0;
+    bool panelPoweredAndEnabled() const { return panelPowered && panelEnabled; }
+
     // These members reflect the current position of the mouse, the state of the button
     // and any pending wheel rotations (+ve = up, -ve = down)
     std::atomic_int mouseX = 0, mouseY = 0;
@@ -63,7 +70,8 @@ struct XPlaneUiSharedData {
     std::atomic_int wheelClicks = 0;
 };
 
-class XPlaneUiDriver: public avitab::UiDriverBase {
+class XPlaneUiDriver: public avitab::UiDriverBase
+{
 public:
     XPlaneUiDriver();
     ~XPlaneUiDriver();
@@ -101,6 +109,8 @@ public: // Implementation of UiDriverBase
 private:
     static int onKeySniff(char c, XPLMKeyFlags flags, char vKey, void *ref);
 
+    void updateCockpitIntegrations(const std::filesystem::path & aircraftDir);
+
 private:
     std::shared_ptr<avitab::Settings> settings;
 
@@ -111,6 +121,7 @@ private:
     std::unique_ptr<XPlaneMonitorWindow> monitorWindow;
     std::unique_ptr<XPlaneVrWindow> vrWindow;
     XPlaneBaseWindow * currentWindow;
+    std::unique_ptr<XPlaneAvionicsDevice> avionicsDevice;
     std::unique_ptr<XPlaneCockpitPanel> cockpitPanel;
 
     bool appCloseRequested;

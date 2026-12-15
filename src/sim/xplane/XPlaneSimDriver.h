@@ -144,8 +144,6 @@ private:
     std::map<XPLMCommandRef, RegisteredCommand> commandHandlers;
     int subMenuIdx = -1;
     XPLMMenuID subMenu = nullptr;
-    //std::shared_ptr<int> panelPowered, panelEnabled;
-    //std::shared_ptr<float> brightness;
 
     bool isInMenu = false;
     std::unique_ptr<xdata::DataRefExport<int>> isInMenuRef;

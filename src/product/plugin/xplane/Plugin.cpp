@@ -29,9 +29,6 @@
 #include "platform/CrashHandler.h"
 #include "AviTabBuildSettings.h"
 
-std::shared_ptr<int> panelPowered;
-std::shared_ptr<int> panelEnabled;
-std::shared_ptr<float> panelBrightness;
 std::shared_ptr<avitab::Settings> settings;
 std::shared_ptr<XPlaneSimDriver> simDriver;
 std::shared_ptr<XPlaneUiDriver> uiDriver;

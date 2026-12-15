@@ -21,6 +21,7 @@
 #include "Logger.h"
 #include <XPLM/XPLMGraphics.h>
 #include "platform/OpenGLdefs.h"
+#include <fstream>
 
 
 XPlaneUiDriver::XPlaneUiDriver()
@@ -39,6 +40,15 @@ void XPlaneUiDriver::start(std::shared_ptr<avitab::Settings> s, std::shared_ptr<
     sharedData.brightnessRef = std::make_unique<xdata::DataRefExport<float>>("avitab/brightness", this,
         [] (void *self) { return (reinterpret_cast<XPlaneUiDriver *>(self))->sharedData.brightness; },
         [] (void *self, float v) { (reinterpret_cast<XPlaneUiDriver *>(self))->sharedData.brightness = (v < 0.1f ? 0.1f : (v > 1.0f ? 1.0f : v)); });
+
+    sharedData.panelPoweredRef = std::make_unique<xdata::DataRefExport<int>>("avitab/panel_powered", this,
+        [] (void *self) { return (reinterpret_cast<XPlaneUiDriver *>(self))->sharedData.panelPowered; },
+        [] (void *self, int v) { (reinterpret_cast<XPlaneUiDriver *>(self))->sharedData.panelPowered = v; });
+
+    sharedData.panelEnabledRef = std::make_unique<xdata::DataRefExport<int>>("avitab/panel_enabled", this,
+        [] (void *self) { return (reinterpret_cast<XPlaneUiDriver *>(self))->sharedData.panelEnabled; },
+        [] (void *self, int v) { (reinterpret_cast<XPlaneUiDriver *>(self))->sharedData.panelEnabled = v; });
+
     sharedData.frameBufferData = data();
     sharedData.frameBufferWidth = width();
     sharedData.frameBufferHeight = height();
@@ -46,6 +56,7 @@ void XPlaneUiDriver::start(std::shared_ptr<avitab::Settings> s, std::shared_ptr<
     // create the floating window and cockpit panel owning objects
     monitorWindow = std::make_unique<XPlaneMonitorWindow>(sharedData);
     vrWindow = std::make_unique<XPlaneVrWindow>(sharedData);
+    avionicsDevice = std::make_unique<XPlaneAvionicsDevice>(sharedData);
     cockpitPanel = std::make_unique<XPlaneCockpitPanel>(sharedData);
 }
 
@@ -61,7 +72,7 @@ void XPlaneUiDriver::enable(const std::filesystem::path & aircraftDir) {
     catch (...) {}
 
     currentWindow = isVrEnabled ? static_cast<XPlaneBaseWindow *>(vrWindow.get()) : static_cast<XPlaneBaseWindow *>(monitorWindow.get());
-    cockpitPanel->onPlaneLoad(aircraftDir);
+    onPlaneLoad(aircraftDir);
 
     // Initialise the GL texture that we'll render the Avitab screen into so X-Plane can paint it
     XPLMGenerateTextureNumbers(&sharedData.glTextureId, 1);
@@ -98,7 +109,7 @@ void XPlaneUiDriver::disable() {
     currentWindow->destroy();
     currentWindow = nullptr;
     // disable the cockpit panel
-    cockpitPanel->onPlaneLoad("");
+    onPlaneLoad("");
 
     GLuint gluId = sharedData.glTextureId;
     glDeleteTextures(1, &gluId);
@@ -108,8 +119,11 @@ void XPlaneUiDriver::disable() {
 void XPlaneUiDriver::stop() {
     monitorWindow.reset();
     vrWindow.reset();
+    avionicsDevice.reset();
     cockpitPanel.reset();
     sharedData.brightnessRef.reset();
+    sharedData.panelEnabledRef.reset();
+    sharedData.panelPoweredRef.reset();
 }
 
 void XPlaneUiDriver::watchdog() {
@@ -137,8 +151,7 @@ void XPlaneUiDriver::resetWindowPosition() {
 
 void XPlaneUiDriver::onPlaneLoad(const std::filesystem::path & aircraftDir) {
     currentWindow->onPlaneLoad();
-    // notify the cockpit panel that the plane has changed
-    cockpitPanel->onPlaneLoad(aircraftDir);
+    updateCockpitIntegrations(aircraftDir);
 }
 
 void XPlaneUiDriver::onVRswitch(bool enteringVR) {
@@ -193,7 +206,7 @@ int XPlaneUiDriver::onKeySniff(char c, XPLMKeyFlags flags, char vKey, void* ref)
     }
 
     // only do anything if the GUI currently wants keys, and there is an active display (window or panel)
-    if (us->wantsKeyInput() && (us->currentWindow->isActive() || us->cockpitPanel->isActive())) {
+    if (us->wantsKeyInput() && (us->currentWindow->isActive() || us->cockpitPanel->isActive() || us->avionicsDevice->isActive())) {
         if (flags & xplm_UpFlag) {
             return 0;
         }
@@ -206,6 +219,29 @@ int XPlaneUiDriver::onKeySniff(char c, XPLMKeyFlags flags, char vKey, void* ref)
         return 0;
     }
     return 1;
+}
+
+void XPlaneUiDriver::updateCockpitIntegrations(const std::filesystem::path &aircraftDir) {
+    nlohmann::json avionicsConfig;
+    nlohmann::json panelConfig;
+
+    try {
+        auto cfgFile = aircraftDir / "AviTab.json";
+        std::ifstream fin(cfgFile);
+        nlohmann::json config;
+        if (!aircraftDir.empty()) {
+            fin >> config;
+        }
+        if (config.contains("avionics_device")) {
+            avionicsConfig = config["avionics_device"];
+        } else if (config.contains("panel")) {
+            panelConfig = config["panel"];
+        }
+    } catch (const std::exception &e) {
+    }
+
+    avionicsDevice->onPlaneLoad(avionicsConfig);
+    cockpitPanel->onPlaneLoad(panelConfig);
 }
 
 void XPlaneUiDriver::setBrightness(float b) {
