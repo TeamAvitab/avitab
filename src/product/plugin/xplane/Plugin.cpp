@@ -40,6 +40,9 @@ PLUGIN_API int XPluginStart(char *outName, char *outSignature, char *outDescript
 
     crash::registerHandler([] () { return XPLMGetMyID(); });
 
+#if !defined(NDEBUG)
+    std::this_thread::sleep_for(std::chrono::milliseconds(4000));
+#endif
     try {
         XPLMEnableFeature("XPLM_USE_NATIVE_PATHS", 1);
         curl_global_init(CURL_GLOBAL_ALL);

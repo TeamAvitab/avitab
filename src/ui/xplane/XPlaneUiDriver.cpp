@@ -63,6 +63,7 @@ void XPlaneUiDriver::start(std::shared_ptr<avitab::Settings> s, std::shared_ptr<
 
 void XPlaneUiDriver::enable(const std::filesystem::path & aircraftDir) {
     logger::info("XPlaneUiDriver::enable()");
+    sharedData.isPluginEnabled = true;
 
     auto cfg = settings->get("/xplane/window");
     bool showWindow = false;
@@ -72,7 +73,6 @@ void XPlaneUiDriver::enable(const std::filesystem::path & aircraftDir) {
     }
     catch (...) {}
 
-    currentWindow = isVrEnabled ? static_cast<XPlaneBaseWindow *>(vrWindow.get()) : static_cast<XPlaneBaseWindow *>(monitorWindow.get());
     onPlaneLoad(aircraftDir);
 
     // Initialise the GL texture that we'll render the Avitab screen into so X-Plane can paint it
@@ -96,6 +96,7 @@ void XPlaneUiDriver::enable(const std::filesystem::path & aircraftDir) {
 
 void XPlaneUiDriver::disable() {
     logger::info("XPlaneUiDriver::disable()");
+    sharedData.isPluginEnabled = false;
 
     XPLMUnregisterKeySniffer(onKeySniff, 0, this);
 
@@ -223,8 +224,8 @@ int XPlaneUiDriver::onKeySniff(char c, XPLMKeyFlags flags, char vKey, void* ref)
 }
 
 void XPlaneUiDriver::updateCockpitIntegrations(const std::filesystem::path &aircraftDir) {
-    nlohmann::json avionicsConfig;
-    nlohmann::json panelConfig;
+    nlohmann::json avionicsConfig = nlohmann::json::object();
+    nlohmann::json panelConfig    = nlohmann::json::object();
 
     try {
         auto cfgFile = aircraftDir / "AviTab.json";
@@ -235,6 +236,7 @@ void XPlaneUiDriver::updateCockpitIntegrations(const std::filesystem::path &airc
         }
         if (config.contains("avionics_device")) {
             avionicsConfig = config["avionics_device"];
+            avionicsConfig["from_avitab_json"] = true;
         } else if (config.contains("panel")) {
             panelConfig = config["panel"];
         }
@@ -292,5 +294,23 @@ void XPlaneUiSharedData::redrawTexture() {
                 GL_BGRA, GL_UNSIGNED_BYTE, frameBufferData);
         textureNeedsRedraw = false;
     }
+}
+
+void XPlaneUiSharedData::renderTexture(int left, int top, int right, int bottom) {
+    // our window has a negative y-axis while OpenGL has a positive one
+    glBegin(GL_QUADS);
+    // map top left texture to bottom left vertex
+    glTexCoord2i(0, 1);
+    glVertex2i(left, bottom);
+    // map bottom left texture to top left vertex
+    glTexCoord2i(0, 0);
+    glVertex2i(left, top);
+    // map bottom right texture to top right vertex
+    glTexCoord2i(1, 0);
+    glVertex2i(right, top);
+    // map top right texture to bottom right vertex
+    glTexCoord2i(1, 1);
+    glVertex2i(right, bottom);
+    glEnd();
 }
 
