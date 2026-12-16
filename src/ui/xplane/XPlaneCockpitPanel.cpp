@@ -78,10 +78,10 @@ void XPlaneCockpitPanel::onPlaneLoad(const nlohmann::json &cfg) {
 
     // extract the mandatory and optional fields from the json config
     try {
-        int left = cfg["left"];
-        int bottom = cfg["bottom"];
-        int width = cfg["width"];
-        int height = cfg["height"];
+        int left = cfg.value("left", 0);
+        int bottom = cfg.value("bottom", 0);
+        int width = cfg.value("width", -1);
+        int height = cfg.value("height", -1);
         bool enable = cfg.value("enabled", false);
         bool disableCaptureWindow = cfg.value("disable_capture_window", false);
         bool aircraftManaged = cfg.value("aircraft_managed", false);
@@ -90,6 +90,11 @@ void XPlaneCockpitPanel::onPlaneLoad(const nlohmann::json &cfg) {
         panelMode = aircraftManaged ? PanelMode::AIRCRAFT_MANAGED
                                     : (disableCaptureWindow ? PanelMode::COMMAND_ONLY
                                                             : PanelMode::CAPTURE_WINDOW);
+
+        if (cfg.empty() || (width <= 0) || (height <= 0)) {
+            logger::warn("Invalid or undefined panel size, ignoring panel creation");
+            return;
+        }
 
         create(left, bottom, width, height, panelMode, enable);
     } catch (const std::exception &e) {
@@ -175,34 +180,13 @@ void XPlaneCockpitPanel::drawPanel() {
     XPLMSetGraphicsState(0, 1, 0, 0, 0, 0, 0);
     float b = common.brightness;
     glColor3f(b, b, b);
-    renderTexture(left, top, right, bottom);
+    common.renderTexture(left, top, right, bottom);
 
     if (vrTriggerIndices.size() && (panelMode == PanelMode::CAPTURE_WINDOW)) {
         // Capture window mouse click callback does not work in VR mode.
         // But we can sniff the VR controller trigger and use this instead
         sniffVRtrigger();
     }
-}
-
-void XPlaneCockpitPanel::renderTexture(int left, int top, int right, int bottom) {
-    // our window has a negative y-axis while OpenGL has a positive one
-    glBegin(GL_QUADS);
-        // map top left texture to bottom left vertex
-        glTexCoord2i(0, 1);
-        glVertex2i(left, bottom);
-
-        // map bottom left texture to top left vertex
-        glTexCoord2i(0, 0);
-        glVertex2i(left, top);
-
-        // map bottom right texture to top right vertex
-        glTexCoord2i(1, 0);
-        glVertex2i(right, top);
-
-        // map top right texture to bottom right vertex
-        glTexCoord2i(1, 1);
-        glVertex2i(right, bottom);
-    glEnd();
 }
 
 void XPlaneCockpitPanel::createCaptureWindow() {
