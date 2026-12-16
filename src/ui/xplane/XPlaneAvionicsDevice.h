@@ -17,7 +17,10 @@
  */
 #pragma once
 
+#include "sim/xplane/DataRefExport.h"
+#include <XPLM/XPLMDisplay.h>
 #include <nlohmann/json_fwd.hpp>
+#include <memory>
 
 struct XPlaneUiSharedData;
 
@@ -29,9 +32,35 @@ public:
 
     void onPlaneLoad(const nlohmann::json &config);
 
-    bool isActive() const;
+    bool isAvailable() const { return deviceHandle != nullptr; }
+    bool isActive() const; 
+
+private:
+    void create(bool forceEnable);
+    void destroy();
+
+    void onDraw();
+    bool onClick(int x, int y, XPLMMouseStatus status);
+    bool onWheel(int x, int y, int wheel, int clicks);
 
 private:
     XPlaneUiSharedData & common;
 
+    // XPLMCreateAvionicsEx needs XPLM410 (X-Plane 12.1+); it is looked up at runtime so
+    // the plugin still loads and works on older versions.
+    using CreateAvionicsPtr = XPLMAvionicsID(*)(XPLMCreateAvionics_t *);
+    CreateAvionicsPtr xplmCreateAvionics = nullptr;
+
+    using DestroyAvionicsPtr = void(*)(XPLMAvionicsID);
+    DestroyAvionicsPtr xplmDestroyAvionics = nullptr;
+
+    using IsAvionicsBoundPtr = int(*)(XPLMAvionicsID);
+    IsAvionicsBoundPtr xplmIsAvionicsBound = nullptr;
+
+    std::string deviceId, deviceName;
+    int deviceWidth, deviceHeight;
+    XPLMAvionicsID deviceHandle = nullptr;
+
+    // lets other plugins know whether the avionics device exists
+    std::unique_ptr<xdata::DataRefExport<int>> supportedRef;
 };
