@@ -47,6 +47,7 @@ struct XPlaneUiSharedData {
     std::mutex textureRedrawMutex;
     void notifyRedraw();
     void redrawTexture();
+    void renderTexture(int left, int top, int right, int bottom);
 
     // Stuff related to the framebuffer (which gets drawn to the texture buffer)
     const uint32_t *frameBufferData;

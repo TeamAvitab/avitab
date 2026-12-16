@@ -293,3 +293,21 @@ void XPlaneUiSharedData::redrawTexture() {
     }
 }
 
+void XPlaneUiSharedData::renderTexture(int left, int top, int right, int bottom) {
+    // our window has a negative y-axis while OpenGL has a positive one
+    glBegin(GL_QUADS);
+    // map top left texture to bottom left vertex
+    glTexCoord2i(0, 1);
+    glVertex2i(left, bottom);
+    // map bottom left texture to top left vertex
+    glTexCoord2i(0, 0);
+    glVertex2i(left, top);
+    // map bottom right texture to top right vertex
+    glTexCoord2i(1, 0);
+    glVertex2i(right, top);
+    // map top right texture to bottom right vertex
+    glTexCoord2i(1, 1);
+    glVertex2i(right, bottom);
+    glEnd();
+}
+

@@ -55,7 +55,6 @@ private:
 
     static int onDrawCallback(XPLMDrawingPhase phase, int isBefore, void *ref);
     void drawPanel();
-    void renderTexture(int left, int top, int right, int bottom);
 
     void createCaptureWindow();
     void setupVRCapture();
