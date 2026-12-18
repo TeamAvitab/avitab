@@ -48,22 +48,24 @@ XPlaneAvionicsDevice::~XPlaneAvionicsDevice() {
 
 void XPlaneAvionicsDevice::onPlaneLoad(const nlohmann::json &cfg) {
 
-    // remove existing device (if any)
-    destroy();
+    // if the avionics device is currently active then don't remove it, because X-Plane
+    // will continue to use its callbacks. this typically only happens if the Avitab
+    // plugin is disabled by another plugin, which is an unusual corner case.
+    if (isActive()) return;
 
-    // extract the mandatory and optional fields from the json config
-    try {
+    // a completely empty json config indicates the device is not confgured
+    bool real_config = cfg.value("from_avitab_json", false);
+    if (real_config) {
+        // extract the mandatory and optional fields from the json config
         deviceId = cfg.value("id", "org.teamavitab.avitab");
         deviceName = cfg.value("name", "AviTab");
         deviceWidth = cfg.value("width", 800);
         deviceHeight = cfg.value("height", 480);
         bool enabled = cfg.value("enabled", false);
-
         create(enabled);
-    } catch (const std::exception &e) {
+    } else {
         destroy();
     }
-
 }
 
 bool XPlaneAvionicsDevice::isActive() const {
@@ -148,7 +150,7 @@ void XPlaneAvionicsDevice::onDraw() {
 
     // The device's screen is a persistent framebuffer that X-Plane does not clear between
     // calls, so an explicitly blanked screen is drawn whenever AviTab isn't showing content.
-    if (!common.panelEnabled || !common.panelPowered || common.glTextureId < 0) {
+    if (!common.panelEnabled || !common.panelPowered || !common.isPluginEnabled || (common.glTextureId < 0)) {
         XPLMSetGraphicsState(0, 0, 0, 0, 0, 0, 0);
         glClearColor(0, 0, 0, 1);
         glClear(GL_COLOR_BUFFER_BIT);
@@ -170,7 +172,7 @@ void XPlaneAvionicsDevice::onDraw() {
 }
 
 bool XPlaneAvionicsDevice::onClick(int x, int y, XPLMMouseStatus status) {
-    if (!common.panelEnabled || !common.panelPowered) {
+    if (!common.panelEnabled || !common.panelPowered || !common.isPluginEnabled) {
         // A blank screen ignores input, like the cockpit panel. Still release a press
         // that began before it was powered off, so AviTab isn't left with a held button.
         if (status == xplm_MouseUp && common.mousePressed) {
@@ -204,7 +206,7 @@ bool XPlaneAvionicsDevice::onClick(int x, int y, XPLMMouseStatus status) {
 }
 
 bool XPlaneAvionicsDevice::onWheel(int x, int y, int wheel, int clicks) {
-    if (!common.panelEnabled || !common.panelPowered) {
+    if (!common.panelEnabled || !common.panelPowered || !common.isPluginEnabled) {
         return false;
     }
 

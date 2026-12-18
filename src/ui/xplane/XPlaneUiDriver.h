@@ -34,9 +34,9 @@ class XPlaneSimDriver;
 struct XPlaneUiSharedData {
     // This structure is a convenient way of sharing various state data and
     // other attributes between the classes that represent the different types of windows,
-    // panels (and eventually avionics). Separating the behaviours of windows, panels and
-    // avionics makes the code easier to follow, but since they all share quite a lot of
-    // data with each other, or with the top-level UI driver, collecting it here seems the
+    // panels and avionics. Separating the behaviours of windows, panels and avionics
+    // makes the code easier to follow, but since they all share quite a lot of state
+    // with each other, or with the top-level UI driver, collecting it here seems the
     // easiest way to handle that (without adding tons of accessor functions).
 
     // This is the ID that identifies the GL texture which gets painted with the latest
@@ -69,6 +69,9 @@ struct XPlaneUiSharedData {
     std::atomic_int mouseX = 0, mouseY = 0;
     std::atomic_bool mousePressed = false;
     std::atomic_int wheelClicks = 0;
+
+    // The overall state of the Avitab plugin
+    bool isPluginEnabled = false;
 };
 
 class XPlaneUiDriver: public avitab::UiDriverBase

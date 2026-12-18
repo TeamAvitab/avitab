@@ -62,6 +62,7 @@ void XPlaneUiDriver::start(std::shared_ptr<avitab::Settings> s, std::shared_ptr<
 
 void XPlaneUiDriver::enable(const std::filesystem::path & aircraftDir) {
     logger::info("XPlaneUiDriver::enable()");
+    sharedData.isPluginEnabled = true;
 
     auto cfg = settings->get("/xplane/window");
     bool showWindow = false;
@@ -95,6 +96,7 @@ void XPlaneUiDriver::enable(const std::filesystem::path & aircraftDir) {
 
 void XPlaneUiDriver::disable() {
     logger::info("XPlaneUiDriver::disable()");
+    sharedData.isPluginEnabled = false;
 
     XPLMUnregisterKeySniffer(onKeySniff, 0, this);
 
@@ -234,6 +236,7 @@ void XPlaneUiDriver::updateCockpitIntegrations(const std::filesystem::path &airc
         }
         if (config.contains("avionics_device")) {
             avionicsConfig = config["avionics_device"];
+            avionicsConfig["from_avitab_json"] = true;
         } else if (config.contains("panel")) {
             panelConfig = config["panel"];
         }
