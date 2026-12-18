@@ -81,7 +81,7 @@ void XPlaneAvionicsDevice::create(bool forceEnable) {
 
     destroy();
 
-    logger::info("Creating avionics device 'teamavitab'");
+    logger::info("Creating avionics device '%s'", deviceId.c_str());
 
     XPLMCreateAvionics_t params;
     params.structSize = sizeof(params);
