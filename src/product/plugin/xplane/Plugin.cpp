@@ -41,8 +41,6 @@ PLUGIN_API int XPluginStart(char *outName, char *outSignature, char *outDescript
     strncpy(outName, "AviTab", 255);
     strncpy(outSignature, "org.solhost.folko.avitab", 255);
 
-    XPLMDebugString("AviTab (" AVITAB_VERSION_STR ") - started\n");
-
     crash::registerHandler([] () { return XPLMGetMyID(); });
 
     try {
@@ -78,24 +76,27 @@ PLUGIN_API int XPluginStart(char *outName, char *outSignature, char *outDescript
             logger::error("SimDriverBase exception while destroying");
         }
         logger::error("Exception in XPluginStart: %s", e.what());
+        XPLMDebugString("AviTab (" AVITAB_VERSION_STR ") - exception during start\n");
         strncpy(outDescription, e.what(), 255);
         return 0;
     }
 
+    XPLMDebugString("AviTab (" AVITAB_VERSION_STR ") - started\n");
     return 1;
 }
 
 PLUGIN_API int XPluginEnable(void) {
-    XPLMDebugString("AviTab (" AVITAB_VERSION_STR ") - enabled\n");
     try {
         simDriver->enable();
         uiDriver->enable(simDriver->getAirplanePath());
         aviTab->enable();
     } catch (const std::exception &e) {
         logger::error("Exception in XPluginEnable: %s", e.what());
+        XPLMDebugString("AviTab (" AVITAB_VERSION_STR ") - exception during enable\n");
         return 0;
     }
 
+    XPLMDebugString("AviTab (" AVITAB_VERSION_STR ") - enabled\n");
     return 1;
 }
 
