@@ -47,6 +47,7 @@ void XPlaneUiDriver::start(std::shared_ptr<avitab::Settings> s, std::shared_ptr<
     monitorWindow = std::make_unique<XPlaneMonitorWindow>(sharedData);
     vrWindow = std::make_unique<XPlaneVrWindow>(sharedData);
     cockpitPanel = std::make_unique<XPlaneCockpitPanel>(sharedData);
+    currentWindow = isVrEnabled ? static_cast<XPlaneBaseWindow *>(vrWindow.get()) : static_cast<XPlaneBaseWindow *>(monitorWindow.get());
 }
 
 void XPlaneUiDriver::enable(const std::filesystem::path & aircraftDir) {
@@ -96,7 +97,6 @@ void XPlaneUiDriver::disable() {
     // hide and destroy the floating window
     appCloseRequested = false;
     currentWindow->destroy();
-    currentWindow = nullptr;
     // disable the cockpit panel
     cockpitPanel->onPlaneLoad("");
 
@@ -113,16 +113,15 @@ void XPlaneUiDriver::stop() {
 }
 
 void XPlaneUiDriver::watchdog() {
-    if (currentWindow) {
-        currentWindow->watchdog();
-        if (appCloseRequested) {
-            currentWindow->destroy();
-        }
+    assert(currentWindow);
+    currentWindow->watchdog();
+    if (appCloseRequested) {
+        currentWindow->destroy();
     }
 }
 
 void XPlaneUiDriver::toggleTablet() {
-    if (!currentWindow) return;
+    assert(currentWindow);
     if (currentWindow->isActive()) {
         currentWindow->destroy();
     } else {
@@ -132,10 +131,12 @@ void XPlaneUiDriver::toggleTablet() {
 }
 
 void XPlaneUiDriver::resetWindowPosition() {
+    assert(currentWindow);
     currentWindow->reposition();
 }
 
 void XPlaneUiDriver::onPlaneLoad(const std::filesystem::path & aircraftDir) {
+    assert(currentWindow);
     currentWindow->onPlaneLoad();
     // notify the cockpit panel that the plane has changed
     cockpitPanel->onPlaneLoad(aircraftDir);
