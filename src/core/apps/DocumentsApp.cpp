@@ -38,7 +38,7 @@ DocumentsApp::DocumentsApp(FuncsPtr appFuncs, const std::string &title, const st
     generalConfig.init(settings, "/general", [this] () { onGeneralConfigChanged(); });
     overlayConfig->init(settings, "/overlay", [this] () { onOverlayConfigChanged(); });
     if (!generalConfig.showChartOverlays) {
-        overlayConfig->disable();
+        overlayConfig->disable_navaids();
     }
 }
 
@@ -499,18 +499,16 @@ void DocumentsApp::onAppConfigChanged() {
 
 void DocumentsApp::onGeneralConfigChanged() {
     generalConfig.unpack();
-    if (generalConfig.showChartOverlays) {
-        overlayConfig->unpack();
-    } else {
-        overlayConfig->disable();
+    overlayConfig->unpack();
+    if (!generalConfig.showChartOverlays) {
+        overlayConfig->disable_navaids();
     }
 }
 
 void DocumentsApp::onOverlayConfigChanged() {
-    if (generalConfig.showChartOverlays) {
-        overlayConfig->unpack();
-    } else {
-        overlayConfig->disable();
+    overlayConfig->unpack();
+    if (!generalConfig.showChartOverlays) {
+        overlayConfig->disable_navaids();
     }
 }
 

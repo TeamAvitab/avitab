@@ -18,6 +18,7 @@
 
 #include "XPlaneBaseWindow.h"
 #include "XPlaneUiDriver.h"
+#include "Logger.h"
 #include <XPLM/XPLMGraphics.h>
 #include "platform/OpenGLdefs.h"
 
@@ -26,8 +27,7 @@ XPlaneBaseWindow::XPlaneBaseWindow(XPlaneUiSharedData &data)
     winHandle(nullptr),
     winWidth(avitab::UiDriverBase::INITIAL_WIDTH),
     winHeight(avitab::UiDriverBase::INITIAL_HEIGHT),
-    noDrawWatchdog(0),
-    winLeft(0), winTop(0), winRight(0), winBottom(0)
+    noDrawWatchdog(0)
 {
 }
 
@@ -67,23 +67,29 @@ void XPlaneBaseWindow::render() {
     glEnd();
 }
 
-bool XPlaneBaseWindow::updateWindowGeometry() {
+void XPlaneBaseWindow::updateWindowGeometry() {
     int l, t, r, b;
     getWindowGeometry(l, t, r, b);
-    if ((winLeft != l) || (winTop != t) || (winRight != r) || (winBottom != b)) {
-        onWindowMoved(l, t, r, b);
-        int w = r - l;
-        int h = t - b;
-        if ((w != winWidth) || (h != winHeight)) {
-            winWidth = w; winHeight = h;
-            return true;
-        }
+    if ((l != winLeft()) || (t != winTop())) {
+        winLeft() = l; winTop() = t;
     }
-    return false;
+    int w = r - l;
+    int h = t - b;
+    if ((w != winWidth) || (h != winHeight)) {
+        winWidth = w; winHeight = h;
+        onWindowResizing();
+    }
 }
 
-int XPlaneBaseWindow::onLeftClick(int x, int y, XPLMMouseStatus status)
-{
+void XPlaneBaseWindow::fixAspectRatio() {
+    float xScale = (float)winWidth / avitab::UiDriverBase::INITIAL_WIDTH;
+    float yScale = (float)winHeight / avitab::UiDriverBase::INITIAL_HEIGHT;
+    float scale = (xScale + yScale) / 2; // pick a scale that's an average
+    winWidth = (int)(avitab::UiDriverBase::INITIAL_WIDTH * scale);
+    winHeight = (int)(avitab::UiDriverBase::INITIAL_HEIGHT * scale);
+}
+
+int XPlaneBaseWindow::onLeftClick(int x, int y, XPLMMouseStatus status) {
     int guiX, guiY;
 
     bool isInWindow = boxelToPixel(x, y, guiX, guiY);
@@ -173,6 +179,7 @@ void XPlaneBaseWindow::watchdog() {
     // It gets reset on every call to onDraw. If it reaches 10 then the window is not
     // being drawn. It might have been closed, or moved off-screen. Either way ...
     if (++noDrawWatchdog >= 10) {
+        //logger::verbose("Watchdog detected inactive window (%s) - closing", windowType());
         destroy();
         noDrawWatchdog = 0;
     }

@@ -216,8 +216,8 @@ void GeneralConfig::unpack() {
     version = json["prefs_version"];
     showFPS = json.value("show_fps", true);
     clockMode = json.value("clock_mode", 0);
-    showAirportOverlays = json.value("show_overlays_in_airport_app", true);
-    showChartOverlays = json.value("show_overlays_in_charts_app", true);
+    showAirportOverlays = json.value("show_overlays_in_airport_app", false);
+    showChartOverlays = json.value("show_overlays_in_charts_app", false);
     showCalibrateMsgOnLoad = json.value("show_calibration_msg_on_load", true);
     userFixesFile = json.value("userfixes_file", "");
     nightMode = json.value("night_mode", false);

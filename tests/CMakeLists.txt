@@ -2,3 +2,4 @@
 
 add_subdirectory(manual)
 add_subdirectory(tcas)
+add_subdirectory(automated)
