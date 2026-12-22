@@ -1,5 +1,25 @@
 # Avitab Release Notes
 
+## Avitab v1.2.1 (December 2026)
+
+This is a bugfix release to address issues in v1.2.0 found by the community.
+
+- Restore the ability to resize the window in VR. The aspect-ratio will be constrained
+to 5:3 to match the fixed size of the Avitab screen.
+
+- Restore missing plane overlays in the Airport and Charts apps. User and other aircraft
+will be drawn on calibrated charts if they are enabled in the Map application.
+Navaids are not normally shown, but can be enabled by editing the Avitab preferences file.
+This is typically only desirable when calibrating charts.
+
+- Fix a couple of potential problems that might have resulted in crashes.
+
+This release also includes enhanced support for incorporating Avitab as an EFB in
+an aircraft cockpit's 3D model using X-Plane's Avionics Device API. This feature is
+currently considered beta quality since it has had only limited testing. Further
+information will be found in the [Avitab integration guide](https://github.com/TeamAvitab/avitab/wiki/X%E2%80%90Plane-Aircraft-Integration)
+as well as in the X-Plane.org forums.
+
 ## Avitab v1.2.0 (November 2026)
 
 This is a periodic update that consolidates contributed features and bug fixes.
