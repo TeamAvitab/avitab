@@ -111,8 +111,19 @@ EnvData DataCache::toEnvData(XPLMDataRef ref) {
 
     if (idMask & xplmType_FloatArray) {
         int size = XPLMGetDatavf(ref, nullptr, 0, 0);
+        if (size < 0) {
+            throw std::runtime_error("Invalid float array size");
+        }
         res.floatVector.resize(size);
-        XPLMGetDatavf(ref, res.floatVector.data(), 0, size);
+        if (size > 0) {
+            int copied = XPLMGetDatavf(ref, res.floatVector.data(), 0, size);
+            if (copied < 0 || copied > size) {
+                throw std::runtime_error("Invalid float array read count");
+            }
+            // The provider may return fewer values than its size query.
+            // Do not expose the unfilled tail as fabricated aircraft data.
+            res.floatVector.resize(copied);
+        }
     }
     return res;
 }

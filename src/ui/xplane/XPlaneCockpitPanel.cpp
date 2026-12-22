@@ -20,6 +20,7 @@
 #include "XPlaneUiDriver.h"
 #include "JsonConfig.h"
 #include "Logger.h"
+#include <nlohmann/json.hpp>
 #include <XPLM/XPLMGraphics.h>
 #include <XPLM/XPLMUtilities.h>
 #include "platform/OpenGLdefs.h"
@@ -28,7 +29,6 @@
 
 XPlaneCockpitPanel::XPlaneCockpitPanel(XPlaneUiSharedData & sd)
 :   common(sd),
-    panelPowered(false), panelEnabled(false),
     panelLeft(0), panelBottom(0), panelWidth(0), panelHeight(0),
     panelClickX(std::numeric_limits<float>::quiet_NaN()),
     panelClickY(std::numeric_limits<float>::quiet_NaN()),
@@ -37,14 +37,6 @@ XPlaneCockpitPanel::XPlaneCockpitPanel(XPlaneUiSharedData & sd)
     mouseClickCaptured(false),
     buttonRef(XPLMFindDataRef("sim/joystick/joystick_button_values"))
 {
-    panelPoweredRef = std::make_unique<xdata::DataRefExport<int>>("avitab/panel_powered", this,
-        [] (void *self) { return (reinterpret_cast<XPlaneCockpitPanel *>(self))->panelPowered; },
-        [] (void *self, int v) { (reinterpret_cast<XPlaneCockpitPanel *>(self))->panelPowered = v; });
-
-    panelEnabledRef = std::make_unique<xdata::DataRefExport<int>>("avitab/panel_enabled", this,
-        [] (void *self) { return (reinterpret_cast<XPlaneCockpitPanel *>(self))->panelEnabled; },
-        [] (void *self, int v) { (reinterpret_cast<XPlaneCockpitPanel *>(self))->panelEnabled = v; });
-
     panelLeftRef = std::make_unique<xdata::DataRefExport<int>>("avitab/panel_left", this,
         [] (void *self) { return (reinterpret_cast<XPlaneCockpitPanel *>(self))->panelLeft; },
         [] (void *self, int v) { (reinterpret_cast<XPlaneCockpitPanel *>(self))->panelLeft = v; });
@@ -71,8 +63,6 @@ XPlaneCockpitPanel::XPlaneCockpitPanel(XPlaneUiSharedData & sd)
 }
 
 XPlaneCockpitPanel::~XPlaneCockpitPanel() {
-    panelEnabledRef.reset();
-    panelPoweredRef.reset();
     panelLeftRef.reset();
     panelWidthRef.reset();
     panelBottomRef.reset();
@@ -81,47 +71,33 @@ XPlaneCockpitPanel::~XPlaneCockpitPanel() {
     panelMouseYref.reset();
 }
 
-void XPlaneCockpitPanel::onPlaneLoad(const std::filesystem::path &aircraftDir) {
+void XPlaneCockpitPanel::onPlaneLoad(const nlohmann::json &cfg) {
 
-    // first remove existing panel (if any)
+    // remove existing panel (if any)
     destroy();
 
-    // now look for AviTab.json in the new aircraftDir, and take it from there!
-    auto cfgFile = aircraftDir / "AviTab.json";
+    // extract the mandatory and optional fields from the json config
     try {
-        avitab::JsonConfig cfg(cfgFile);
-        int left = cfg.getInt("/panel/left");
-        int bottom = cfg.getInt("/panel/bottom");
-        int width = cfg.getInt("/panel/width");
-        int height = cfg.getInt("/panel/height");
-        bool enable = false;
-        bool disableCaptureWindow = false;
-        bool aircraftManaged = false;
-        hideHeaderApp = false;
-        try {
-            enable = cfg.getBool("/panel/enabled");
-        } catch (...) {
-        }
-        try {
-            hideHeaderApp = cfg.getBool("/panel/hide_header");
-        } catch (...) {
-        }
-        try {
-            disableCaptureWindow = cfg.getBool("/panel/disable_capture_window");
-        } catch (...) {
-        }
-        try {
-            aircraftManaged = cfg.getBool("/panel/aircraft_managed");
-        } catch (...) {
-        }
+        int left = cfg.value("left", 0);
+        int bottom = cfg.value("bottom", 0);
+        int width = cfg.value("width", -1);
+        int height = cfg.value("height", -1);
+        bool enable = cfg.value("enabled", false);
+        bool disableCaptureWindow = cfg.value("disable_capture_window", false);
+        bool aircraftManaged = cfg.value("aircraft_managed", false);
+        hideHeaderApp = cfg.value("hide_header", false);
 
         panelMode = aircraftManaged ? PanelMode::AIRCRAFT_MANAGED
                                     : (disableCaptureWindow ? PanelMode::COMMAND_ONLY
                                                             : PanelMode::CAPTURE_WINDOW);
 
+        if (cfg.empty() || (width <= 0) || (height <= 0)) {
+            logger::warn("Invalid or undefined panel size, ignoring panel creation");
+            return;
+        }
+
         create(left, bottom, width, height, panelMode, enable);
     } catch (const std::exception &e) {
-        logger::info("No panel config - window only mode");
         destroy();
     }
 }
@@ -145,8 +121,8 @@ void XPlaneCockpitPanel::create(int left, int bottom, int width, int height, Pan
     panelWidth = width;
     panelHeight = height;
     if (enable) {
-        panelEnabled = true;
-        panelPowered = true;
+        common.panelEnabled = 1;
+        common.panelPowered = 1;
     }
 
     if (mode == PanelMode::CAPTURE_WINDOW) {
@@ -177,7 +153,7 @@ int XPlaneCockpitPanel::onDrawCallback(XPLMDrawingPhase phase, int isBefore, voi
 }
 
 void XPlaneCockpitPanel::drawPanel() {
-    if (!panelEnabled) return;
+    if (!common.panelEnabled) return;
 
     int left = panelLeft;
     int top = panelBottom + panelHeight;
@@ -186,7 +162,7 @@ void XPlaneCockpitPanel::drawPanel() {
 
     common.correctRatio(left, top, right, bottom, true);
 
-    if (panelPowered == 0) {
+    if (!common.panelPowered) {
         XPLMSetGraphicsState(0, 0, 0, 0, 0, 0, 0);
         glColor3f(0, 0, 0);
         glBegin(GL_QUADS);
@@ -204,34 +180,13 @@ void XPlaneCockpitPanel::drawPanel() {
     XPLMSetGraphicsState(0, 1, 0, 0, 0, 0, 0);
     float b = common.brightness;
     glColor3f(b, b, b);
-    renderTexture(left, top, right, bottom);
+    common.renderTexture(left, top, right, bottom);
 
     if (vrTriggerIndices.size() && (panelMode == PanelMode::CAPTURE_WINDOW)) {
         // Capture window mouse click callback does not work in VR mode.
         // But we can sniff the VR controller trigger and use this instead
         sniffVRtrigger();
     }
-}
-
-void XPlaneCockpitPanel::renderTexture(int left, int top, int right, int bottom) {
-    // our window has a negative y-axis while OpenGL has a positive one
-    glBegin(GL_QUADS);
-        // map top left texture to bottom left vertex
-        glTexCoord2i(0, 1);
-        glVertex2i(left, bottom);
-
-        // map bottom left texture to top left vertex
-        glTexCoord2i(0, 0);
-        glVertex2i(left, top);
-
-        // map bottom right texture to top right vertex
-        glTexCoord2i(1, 0);
-        glVertex2i(right, top);
-
-        // map top right texture to bottom right vertex
-        glTexCoord2i(1, 1);
-        glVertex2i(right, bottom);
-    glEnd();
 }
 
 void XPlaneCockpitPanel::createCaptureWindow() {
@@ -318,7 +273,7 @@ void XPlaneCockpitPanel::sniffVRtrigger() {
 }
 
 bool XPlaneCockpitPanel::onPanelClick(bool pressed) {
-    auto active = panelEnabled && panelPowered && (panelMode != PanelMode::NO_PANEL);
+    auto active = common.panelPoweredAndEnabled() && (panelMode != PanelMode::NO_PANEL);
     if (!active) return false;
 
     float px, py;
@@ -343,7 +298,7 @@ bool XPlaneCockpitPanel::onPanelClick(bool pressed) {
 }
 
 bool XPlaneCockpitPanel::onPanelWheel(int clicks) {
-    auto active = panelEnabled && panelPowered && (panelMode != PanelMode::NO_PANEL);
+    auto active = common.panelPoweredAndEnabled() && (panelMode != PanelMode::NO_PANEL);
     if (!active) return false;
 
     float px, py;

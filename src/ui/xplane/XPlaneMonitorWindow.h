@@ -39,7 +39,11 @@ protected:
     XPLMCursorStatus getCursor(int x, int y) { return xplm_CursorDefault; }
 
     void getWindowGeometry(int &left, int &top, int &right, int &bottom) override;
-    void onWindowMoved(int left, int top, int right, int bottom) override;
+    const char *windowType() override { return winPoppedOut ? "OS" : "normal"; }
+    void onWindowResizing() override;
+
+    int &winLeft() override { return winPoppedOut ? osWinLeft : xpWinLeft; }
+    int &winTop() override { return winPoppedOut ? osWinTop : xpWinTop; }
 
 private:
     std::pair<int, int> screenCentre(int& l, int& t, int& r, int& b);
@@ -47,9 +51,9 @@ private:
 
 private:
     int winCreateLeft, winCreateTop;
+    int xpWinLeft, xpWinTop;
+    int osWinLeft, osWinTop;
     bool winPopOutPending;
     bool winPoppedOut;
     int winCheckTimer;
-    // most recently observed popped-out window
-    int osWinLeft, osWinTop, osWinRight, osWinBottom;
 };

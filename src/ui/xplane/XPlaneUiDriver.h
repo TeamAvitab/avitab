@@ -22,6 +22,7 @@
 #include "sim/xplane/DataRefExport.h"
 #include "XPlaneMonitorWindow.h"
 #include "XPlaneVrWindow.h"
+#include "XPlaneAvionicsDevice.h"
 #include "XPlaneCockpitPanel.h"
 #include <atomic>
 #include <filesystem>
@@ -33,9 +34,9 @@ class XPlaneSimDriver;
 struct XPlaneUiSharedData {
     // This structure is a convenient way of sharing various state data and
     // other attributes between the classes that represent the different types of windows,
-    // panels (and eventually avionics). Separating the behaviours of windows, panels and
-    // avionics makes the code easier to follow, but since they all share quite a lot of
-    // data with each other, or with the top-level UI driver, collecting it here seems the
+    // panels and avionics. Separating the behaviours of windows, panels and avionics
+    // makes the code easier to follow, but since they all share quite a lot of state
+    // with each other, or with the top-level UI driver, collecting it here seems the
     // easiest way to handle that (without adding tons of accessor functions).
 
     // This is the ID that identifies the GL texture which gets painted with the latest
@@ -46,6 +47,7 @@ struct XPlaneUiSharedData {
     std::mutex textureRedrawMutex;
     void notifyRedraw();
     void redrawTexture();
+    void renderTexture(int left, int top, int right, int bottom);
 
     // Stuff related to the framebuffer (which gets drawn to the texture buffer)
     const uint32_t *frameBufferData;
@@ -56,14 +58,24 @@ struct XPlaneUiSharedData {
     std::unique_ptr<xdata::DataRefExport<float>> brightnessRef;
     float brightness = 1.0;
 
+    // These datarefs apply to both panel and avionics device and can be controlled by
+    // the integrating aircraft. Each has a corresponding native variable.
+    std::unique_ptr<xdata::DataRefExport<int>> panelPoweredRef, panelEnabledRef;
+    int panelPowered = 0, panelEnabled = 0;
+    bool panelPoweredAndEnabled() const { return panelPowered && panelEnabled; }
+
     // These members reflect the current position of the mouse, the state of the button
     // and any pending wheel rotations (+ve = up, -ve = down)
     std::atomic_int mouseX = 0, mouseY = 0;
     std::atomic_bool mousePressed = false;
     std::atomic_int wheelClicks = 0;
+
+    // The overall state of the Avitab plugin
+    bool isPluginEnabled = false;
 };
 
-class XPlaneUiDriver: public avitab::UiDriverBase {
+class XPlaneUiDriver: public avitab::UiDriverBase
+{
 public:
     XPlaneUiDriver();
     ~XPlaneUiDriver();
@@ -78,7 +90,7 @@ public:
     void toggleTablet();
     void resetWindowPosition();
     void onPlaneLoad(const std::filesystem::path & aircraftDir);
-    void onVRswitch();
+    void onVRswitch(bool enteringVR);
 
     bool isHeaderAppHidden();
     
@@ -101,16 +113,19 @@ public: // Implementation of UiDriverBase
 private:
     static int onKeySniff(char c, XPLMKeyFlags flags, char vKey, void *ref);
 
+    void updateCockpitIntegrations(const std::filesystem::path & aircraftDir);
+
 private:
     std::shared_ptr<avitab::Settings> settings;
 
-    xdata::DataRefImport<bool> isVrEnabled;
+    bool isVrEnabled;
 
     XPlaneUiSharedData sharedData;
 
     std::unique_ptr<XPlaneMonitorWindow> monitorWindow;
     std::unique_ptr<XPlaneVrWindow> vrWindow;
     XPlaneBaseWindow * currentWindow;
+    std::unique_ptr<XPlaneAvionicsDevice> avionicsDevice;
     std::unique_ptr<XPlaneCockpitPanel> cockpitPanel;
 
     bool appCloseRequested;

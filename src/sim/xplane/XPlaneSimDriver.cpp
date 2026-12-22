@@ -21,6 +21,7 @@
 #include <XPLM/XPLMScenery.h>
 #include <XPLM/XPLMWeather.h>
 #include <cassert>
+#include <algorithm>
 #include <stdexcept>
 #include <chrono>
 #include <cmath>
@@ -218,7 +219,23 @@ XPLMFlightLoopID XPlaneSimDriver::createFlightLoop() {
             return 0;
         }
         auto *us = reinterpret_cast<XPlaneSimDriver *>(ref);
-        return us->onFlightLoop(f1, f2, c);
+        try {
+            auto interval = us->onFlightLoop(f1, f2, c);
+            us->flightLoopErrorLogged = false;
+            return interval;
+        } catch (const std::exception &e) {
+            if (!us->flightLoopErrorLogged) {
+                logger::error("Exception in flight loop: %s", e.what());
+            }
+        } catch (...) {
+            if (!us->flightLoopErrorLogged) {
+                logger::error("Unknown exception in flight loop");
+            }
+        }
+        // Never let an exception escape into XPLM. Retry next frame, without
+        // flooding the log if the same data source remains unavailable.
+        us->flightLoopErrorLogged = true;
+        return -1;
     };
 
     XPLMFlightLoopID id = XPLMCreateFlightLoop(&loop);
@@ -352,11 +369,21 @@ float XPlaneSimDriver::onFlightLoop(float elapsedSinceLastCall, float elapseSinc
         tcasPsi = dataCache.getData("sim/cockpit2/tcas/targets/position/psi").floatVector;
         tcasEle = dataCache.getData("sim/cockpit2/tcas/targets/position/ele").floatVector;
 
-        for (avitab::AircraftID i = 0; i < tcasAircraftCount; i++) {
+        const auto available = std::min({static_cast<size_t>(tcasAircraftCount),
+            tcasLat.size(), tcasLon.size(), tcasPsi.size(), tcasEle.size()});
+        const bool incomplete = available < static_cast<size_t>(tcasAircraftCount);
+        if (incomplete && !tcasDataIncomplete) {
+            logger::warn("Incomplete TCAS position arrays: using %zu of %d aircraft", available, tcasAircraftCount);
+        }
+        tcasDataIncomplete = incomplete;
+
+        for (size_t i = 0; i < available; i++) {
             world::Position loc;
             loc = world::Position::fromGCSm(tcasLat.at(i), tcasLon.at(i), tcasPsi.at(i), tcasEle.at(i));
             activeAircraftLocations.push_back(loc);
         }
+    } else {
+        tcasDataIncomplete = false;
     }
 
     // Use old multiplayer scheme
@@ -391,7 +418,8 @@ float XPlaneSimDriver::onFlightLoop(float elapsedSinceLastCall, float elapseSinc
 
 avitab::AircraftID XPlaneSimDriver::getActiveAircraftCount() {
     std::lock_guard<std::mutex> lock(stateMutex);
-    return (otherAircraftCount + 1);
+    // Report the same bounded snapshot that getAircraftPosition() exposes.
+    return static_cast<avitab::AircraftID>(aircraftLocations.size());
 }
 
 world::Position XPlaneSimDriver::getAircraftPosition(avitab::AircraftID id) {
@@ -627,9 +655,6 @@ void XPlaneSimDriver::updatePlaneCount() {
         otherAircraftCount = 0;
     }
     tcasAircraftCount = dataCache.getData("sim/cockpit2/tcas/indicators/tcas_num_acf").intValue;
-    if (tcasAircraftCount > 1) {
-        otherAircraftCount = tcasAircraftCount - 1;
-    }
 }
 
 bool XPlaneSimDriver::getLogToStdout() {

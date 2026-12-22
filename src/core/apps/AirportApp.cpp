@@ -41,7 +41,7 @@ AirportApp::AirportApp(FuncsPtr appFuncs):
     generalConfig.init(settings, "/general", [this] () { onGeneralConfigChanged(); });
     overlayConfig->init(settings, "/overlay", [this] () { onOverlayConfigChanged(); });
     if (!generalConfig.showAirportOverlays) {
-        overlayConfig->disable();
+        overlayConfig->disable_navaids();
     }
 
     resetLayout();
@@ -735,18 +735,16 @@ void AirportApp::onAppConfigChanged() {
 
 void AirportApp::onGeneralConfigChanged() {
     generalConfig.unpack();
-    if (generalConfig.showAirportOverlays) {
-        overlayConfig->unpack();
-    } else {
-        overlayConfig->disable();
+    overlayConfig->unpack();
+    if (!generalConfig.showAirportOverlays) {
+        overlayConfig->disable_navaids();
     }
 }
 
 void AirportApp::onOverlayConfigChanged() {
-    if (generalConfig.showAirportOverlays) {
-        overlayConfig->unpack();
-    } else {
-        overlayConfig->disable();
+    overlayConfig->unpack();
+    if (!generalConfig.showAirportOverlays) {
+        overlayConfig->disable_navaids();
     }
 }
 

@@ -29,9 +29,6 @@
 #include "platform/CrashHandler.h"
 #include "AviTabBuildSettings.h"
 
-std::shared_ptr<int> panelPowered;
-std::shared_ptr<int> panelEnabled;
-std::shared_ptr<float> panelBrightness;
 std::shared_ptr<avitab::Settings> settings;
 std::shared_ptr<XPlaneSimDriver> simDriver;
 std::shared_ptr<XPlaneUiDriver> uiDriver;
@@ -41,10 +38,11 @@ PLUGIN_API int XPluginStart(char *outName, char *outSignature, char *outDescript
     strncpy(outName, "AviTab", 255);
     strncpy(outSignature, "org.solhost.folko.avitab", 255);
 
-    XPLMDebugString("AviTab (" AVITAB_VERSION_STR ") - started\n");
-
     crash::registerHandler([] () { return XPLMGetMyID(); });
 
+#if !defined(NDEBUG)
+    std::this_thread::sleep_for(std::chrono::milliseconds(4000));
+#endif
     try {
         XPLMEnableFeature("XPLM_USE_NATIVE_PATHS", 1);
         curl_global_init(CURL_GLOBAL_ALL);
@@ -78,24 +76,27 @@ PLUGIN_API int XPluginStart(char *outName, char *outSignature, char *outDescript
             logger::error("SimDriverBase exception while destroying");
         }
         logger::error("Exception in XPluginStart: %s", e.what());
+        XPLMDebugString("AviTab (" AVITAB_VERSION_STR ") - exception during start\n");
         strncpy(outDescription, e.what(), 255);
         return 0;
     }
 
+    XPLMDebugString("AviTab (" AVITAB_VERSION_STR ") - started\n");
     return 1;
 }
 
 PLUGIN_API int XPluginEnable(void) {
-    XPLMDebugString("AviTab (" AVITAB_VERSION_STR ") - enabled\n");
     try {
         simDriver->enable();
         uiDriver->enable(simDriver->getAirplanePath());
         aviTab->enable();
     } catch (const std::exception &e) {
         logger::error("Exception in XPluginEnable: %s", e.what());
+        XPLMDebugString("AviTab (" AVITAB_VERSION_STR ") - exception during enable\n");
         return 0;
     }
 
+    XPLMDebugString("AviTab (" AVITAB_VERSION_STR ") - enabled\n");
     return 1;
 }
 
@@ -108,8 +109,10 @@ PLUGIN_API void XPluginReceiveMessage(XPLMPluginID src, int msg, void *inParam) 
         } catch (const std::exception &e) {
             logger::error("Exception in XPluginReceiveMessage: %s", e.what());
         }
-    } else if ((msg == XPLM_MSG_ENTERED_VR) || (msg == XPLM_MSG_EXITING_VR)) {
-        uiDriver->onVRswitch();
+    } else if (msg == XPLM_MSG_ENTERED_VR) {
+        uiDriver->onVRswitch(true);
+    } else if (msg == XPLM_MSG_EXITING_VR) {
+        uiDriver->onVRswitch(false);
     }
 }
 

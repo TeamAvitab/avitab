@@ -20,18 +20,19 @@
 #include "sim/xplane/DataRefExport.h"
 #include "sim/xplane/DataRefImport.h"
 #include <XPLM/XPLMDisplay.h>
+#include <nlohmann/json_fwd.hpp>
 #include <filesystem>
 #include <memory>
 
 struct XPlaneUiSharedData;
 
-class XPlaneCockpitPanel {
-
+class XPlaneCockpitPanel
+{
 public:
     XPlaneCockpitPanel(XPlaneUiSharedData & data);
     ~XPlaneCockpitPanel();
 
-    void onPlaneLoad(const std::filesystem::path & aircraftDir);
+    void onPlaneLoad(const nlohmann::json &config);
     void onVRswitch(bool inVR);
 
     void leftClickFeed(bool pressed) { (void)onPanelClick(pressed); }
@@ -51,9 +52,9 @@ private:
 private:
     void create(int left, int bottom, int width, int height, PanelMode mode, bool enable);
     void destroy();
+
     static int onDrawCallback(XPLMDrawingPhase phase, int isBefore, void *ref);
     void drawPanel();
-    void renderTexture(int left, int top, int right, int bottom);
 
     void createCaptureWindow();
     void setupVRCapture();
@@ -69,8 +70,6 @@ private:
 
     // Some of the panel state is exported as X-Plane data refs which can be read/written by
     // the integrating aircraft. Each has a corresponding native variable.
-    std::unique_ptr<xdata::DataRefExport<int>> panelPoweredRef, panelEnabledRef;
-    int panelPowered, panelEnabled;
     std::unique_ptr<xdata::DataRefExport<int>> panelLeftRef, panelBottomRef, panelWidthRef, panelHeightRef;
     int panelLeft, panelBottom, panelWidth, panelHeight;
     std::unique_ptr<xdata::DataRefExport<float>> panelMouseXref, panelMouseYref;

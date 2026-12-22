@@ -45,9 +45,6 @@ ChartService::ChartService(const std::filesystem::path &programPath, const std::
     }
     localFile= std::make_shared<localfile::LocalFileAPI>(programPath / "charts");
 
-    keepAlive = true;
-    apiThread = std::make_unique<std::thread>(&ChartService::workLoop, this);
-
     auto calibrationPath = programPath / "MapTiles" / "Mercator" / "Calibration";
     for (const auto& remote_georefs_url : remote_georefs_urls) {
         try {
@@ -63,6 +60,11 @@ ChartService::ChartService(const std::filesystem::path &programPath, const std::
     } else {
         logger::info("Calibration folder does not exist: %s", calibrationPath.string().c_str());
     }
+
+    // Keep this last: a failed constructor does not run our destructor, so a
+    // joinable API thread would call std::terminate during member cleanup.
+    keepAlive = true;
+    apiThread = std::make_unique<std::thread>(&ChartService::workLoop, this);
 }
 
 std::vector<uint8_t> ChartService::downloadGeorefZip(const std::string &remote_georefs_url) {
@@ -346,8 +348,14 @@ void ChartService::scanJsonFiles(std::filesystem::path dir) {
             }
             std::string jsonStr((std::istreambuf_iterator<char>(jsonFile)),
                                  std::istreambuf_iterator<char>());
-            nlohmann::json json = nlohmann::json::parse(jsonStr);
-            std::string hash = json.value("/calibration/hash"_json_pointer, "");
+            std::string hash;
+            try {
+                auto json = nlohmann::json::parse(jsonStr);
+                hash = json.value("/calibration/hash"_json_pointer, "");
+            } catch (const nlohmann::json::exception &e) {
+                logger::warn("Ignoring invalid calibration file '%s': %s", fullPath.string().c_str(), e.what());
+                continue;
+            }
             if (hash.length() == 64) {
                 if (jsonFileHashes.count(hash) == 1) {
                     LOG_INFO(0, "Duplicate hash %s", hash.c_str());

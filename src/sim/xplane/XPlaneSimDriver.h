@@ -130,7 +130,7 @@ private:
     std::mutex stateMutex;
     std::filesystem::path aircraftPath;
     std::vector<world::Position> aircraftLocations;
-    unsigned int otherAircraftCount;
+    unsigned int otherAircraftCount = 0;
     float mapLatitude { 0.0f };
     float mapLongitude { 0.0f };
     int mapZoom { 0 };
@@ -141,11 +141,10 @@ private:
 private:
     std::vector<MenuCallback> menuCallbacks;
     std::atomic<XPLMFlightLoopID> flightLoopHandle { nullptr };
+    bool flightLoopErrorLogged = false;
     std::map<XPLMCommandRef, RegisteredCommand> commandHandlers;
     int subMenuIdx = -1;
     XPLMMenuID subMenu = nullptr;
-    //std::shared_ptr<int> panelPowered, panelEnabled;
-    //std::shared_ptr<float> brightness;
 
     bool isInMenu = false;
     std::unique_ptr<xdata::DataRefExport<int>> isInMenuRef;
@@ -170,7 +169,10 @@ private:
     // ============================================================
     // New TCAS AI/multiplayer interface
     // int integer If TCAS is not overriden by plugin, returns the number of planes in X-Plane, which might be under plugin control or X-Plane control. If TCAS is overriden, returns how many targets are actually being written to with the override. These are not necessarily consecutive entries in the TCAS arrays.
-    unsigned int tcasAircraftCount;
+    // Keep the signed dataref value: a negative count must not wrap to a huge
+    // unsigned value and be treated as valid TCAS traffic.
+    int tcasAircraftCount = 0;
+    bool tcasDataIncomplete = false;
 
     // int[64] integer Mode C transponder code 0000 to 7777. This is not really an integer, this is an octal number.
     std::vector<int> tcasModeCcode;
