@@ -39,6 +39,7 @@ public:
 
     void loadUserFixes(const std::filesystem::path filename);
 
+    void enable();
     void stop();
     bool stopRequested() const { return shouldStop; }
 

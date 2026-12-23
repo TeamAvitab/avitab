@@ -216,6 +216,7 @@ void AviTab::enable() {
     coreEnabled = true;
     executeLater(std::bind(&AviTab::buildHomeScreen, this));
     executeLater(std::bind(&AviTab::showAppLauncher, this));
+    navManager->enable();
 }
 
 void AviTab::disable() {
