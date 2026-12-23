@@ -49,7 +49,7 @@ private:
     // The power state of the avionics device state is exported as X-Plane data refs
     // which can be read/written by the integrating aircraft.
     std::unique_ptr<xdata::DataRefExport<int>> devicePoweredRef;
-    int devicePowered;
+    int devicePowered = 0;
 
     // This lets other plugins know if the avionics device exists.
     std::unique_ptr<xdata::DataRefExport<int>> supportedRef;
