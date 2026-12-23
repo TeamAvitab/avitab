@@ -19,9 +19,6 @@ NavDbManager::NavDbManager(const std::filesystem::path & x, const std::filesyste
 
     // initially create an empty nav db as the active one
     activeNavDB = std::make_shared<InMemoryNavDb>();
-
-    // start the background worker, this will replace the empty nav db once the new one is ready
-    worker = std::make_unique<std::thread>(&NavDbManager::backgroundLoader, this);
 }
 
 NavDbManager::~NavDbManager()
@@ -57,6 +54,15 @@ void NavDbManager::copyUserFixes()
     activeNavDB->clearUserFixes();
     for (auto &uf : userFixes) {
         activeNavDB->addUserFix(uf);
+    }
+}
+
+void NavDbManager::enable() {
+    // this might get called several times if the plugin goes through disable/enable cycles
+    // but we only want to start the background worker once per simulation sesion.
+    if (!worker) {
+        // start the background worker, this will replace the empty nav db once the new one is ready
+        worker = std::make_unique<std::thread>(&NavDbManager::backgroundLoader, this);
     }
 }
 
