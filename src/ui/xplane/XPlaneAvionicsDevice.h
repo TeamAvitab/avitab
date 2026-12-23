@@ -36,7 +36,7 @@ public:
     bool isActive() const; 
 
 private:
-    void create(bool forceEnable);
+    void create(bool powered);
     void destroy();
 
     void onDraw();
@@ -45,6 +45,14 @@ private:
 
 private:
     XPlaneUiSharedData & common;
+
+    // The power state of the avionics device state is exported as X-Plane data refs
+    // which can be read/written by the integrating aircraft.
+    std::unique_ptr<xdata::DataRefExport<int>> devicePoweredRef;
+    int devicePowered;
+
+    // This lets other plugins know if the avionics device exists.
+    std::unique_ptr<xdata::DataRefExport<int>> supportedRef;
 
     // XPLMCreateAvionicsEx needs XPLM410 (X-Plane 12.1+); it is looked up at runtime so
     // the plugin still loads and works on older versions.
@@ -61,6 +69,4 @@ private:
     int deviceWidth, deviceHeight;
     XPLMAvionicsID deviceHandle = nullptr;
 
-    // lets other plugins know whether the avionics device exists
-    std::unique_ptr<xdata::DataRefExport<int>> supportedRef;
 };

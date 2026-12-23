@@ -70,6 +70,8 @@ private:
 
     // Some of the panel state is exported as X-Plane data refs which can be read/written by
     // the integrating aircraft. Each has a corresponding native variable.
+    std::unique_ptr<xdata::DataRefExport<int>> panelPoweredRef, panelEnabledRef;
+    int panelPowered, panelEnabled;
     std::unique_ptr<xdata::DataRefExport<int>> panelLeftRef, panelBottomRef, panelWidthRef, panelHeightRef;
     int panelLeft, panelBottom, panelWidth, panelHeight;
     std::unique_ptr<xdata::DataRefExport<float>> panelMouseXref, panelMouseYref;
