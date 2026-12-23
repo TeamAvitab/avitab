@@ -37,7 +37,7 @@ XPlaneAvionicsDevice::XPlaneAvionicsDevice(XPlaneUiSharedData &sd)
         xplmIsAvionicsBound = (IsAvionicsBoundPtr) XPLMFindSymbol("XPLMIsAvionicsBound");
     }
 
-    devicePoweredRef = std::make_unique<xdata::DataRefExport<int>>("avitab/device_powered", this,
+    devicePoweredRef = std::make_unique<xdata::DataRefExport<int>>("avitab/avionics_device_powered", this,
         [] (void *self) { return (reinterpret_cast<XPlaneAvionicsDevice *>(self))->devicePowered; },
         [] (void *self, int v) { (reinterpret_cast<XPlaneAvionicsDevice *>(self))->devicePowered = v; });
 
