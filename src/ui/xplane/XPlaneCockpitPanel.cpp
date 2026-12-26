@@ -29,6 +29,7 @@
 
 XPlaneCockpitPanel::XPlaneCockpitPanel(XPlaneUiSharedData & sd)
 :   common(sd),
+    panelPowered(false), panelEnabled(false),
     panelLeft(0), panelBottom(0), panelWidth(0), panelHeight(0),
     panelClickX(std::numeric_limits<float>::quiet_NaN()),
     panelClickY(std::numeric_limits<float>::quiet_NaN()),
@@ -37,6 +38,14 @@ XPlaneCockpitPanel::XPlaneCockpitPanel(XPlaneUiSharedData & sd)
     mouseClickCaptured(false),
     buttonRef(XPLMFindDataRef("sim/joystick/joystick_button_values"))
 {
+    panelPoweredRef = std::make_unique<xdata::DataRefExport<int>>("avitab/panel_powered", this,
+        [] (void *self) { return (reinterpret_cast<XPlaneCockpitPanel *>(self))->panelPowered; },
+        [] (void *self, int v) { (reinterpret_cast<XPlaneCockpitPanel *>(self))->panelPowered = v; });
+
+    panelEnabledRef = std::make_unique<xdata::DataRefExport<int>>("avitab/panel_enabled", this,
+        [] (void *self) { return (reinterpret_cast<XPlaneCockpitPanel *>(self))->panelEnabled; },
+        [] (void *self, int v) { (reinterpret_cast<XPlaneCockpitPanel *>(self))->panelEnabled = v; });
+
     panelLeftRef = std::make_unique<xdata::DataRefExport<int>>("avitab/panel_left", this,
         [] (void *self) { return (reinterpret_cast<XPlaneCockpitPanel *>(self))->panelLeft; },
         [] (void *self, int v) { (reinterpret_cast<XPlaneCockpitPanel *>(self))->panelLeft = v; });
@@ -63,6 +72,8 @@ XPlaneCockpitPanel::XPlaneCockpitPanel(XPlaneUiSharedData & sd)
 }
 
 XPlaneCockpitPanel::~XPlaneCockpitPanel() {
+    panelEnabledRef.reset();
+    panelPoweredRef.reset();
     panelLeftRef.reset();
     panelWidthRef.reset();
     panelBottomRef.reset();
@@ -121,8 +132,8 @@ void XPlaneCockpitPanel::create(int left, int bottom, int width, int height, Pan
     panelWidth = width;
     panelHeight = height;
     if (enable) {
-        common.panelEnabled = 1;
-        common.panelPowered = 1;
+        panelEnabled = 1;
+        panelPowered = 1;
     }
 
     if (mode == PanelMode::CAPTURE_WINDOW) {
@@ -153,7 +164,7 @@ int XPlaneCockpitPanel::onDrawCallback(XPLMDrawingPhase phase, int isBefore, voi
 }
 
 void XPlaneCockpitPanel::drawPanel() {
-    if (!common.panelEnabled) return;
+    if (!panelEnabled) return;
 
     int left = panelLeft;
     int top = panelBottom + panelHeight;
@@ -162,7 +173,7 @@ void XPlaneCockpitPanel::drawPanel() {
 
     common.correctRatio(left, top, right, bottom, true);
 
-    if (!common.panelPowered) {
+    if (!panelPowered) {
         XPLMSetGraphicsState(0, 0, 0, 0, 0, 0, 0);
         glColor3f(0, 0, 0);
         glBegin(GL_QUADS);
@@ -273,7 +284,7 @@ void XPlaneCockpitPanel::sniffVRtrigger() {
 }
 
 bool XPlaneCockpitPanel::onPanelClick(bool pressed) {
-    auto active = common.panelPoweredAndEnabled() && (panelMode != PanelMode::NO_PANEL);
+    auto active = panelEnabled && panelPowered && (panelMode != PanelMode::NO_PANEL);
     if (!active) return false;
 
     float px, py;
@@ -298,7 +309,7 @@ bool XPlaneCockpitPanel::onPanelClick(bool pressed) {
 }
 
 bool XPlaneCockpitPanel::onPanelWheel(int clicks) {
-    auto active = common.panelPoweredAndEnabled() && (panelMode != PanelMode::NO_PANEL);
+    auto active = panelEnabled && panelPowered && (panelMode != PanelMode::NO_PANEL);
     if (!active) return false;
 
     float px, py;
