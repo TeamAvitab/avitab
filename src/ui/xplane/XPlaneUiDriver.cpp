@@ -41,14 +41,6 @@ void XPlaneUiDriver::start(std::shared_ptr<avitab::Settings> s, std::shared_ptr<
         [] (void *self) { return (reinterpret_cast<XPlaneUiDriver *>(self))->sharedData.brightness; },
         [] (void *self, float v) { (reinterpret_cast<XPlaneUiDriver *>(self))->sharedData.brightness = (v < 0.1f ? 0.1f : (v > 1.0f ? 1.0f : v)); });
 
-    sharedData.panelPoweredRef = std::make_unique<xdata::DataRefExport<int>>("avitab/panel_powered", this,
-        [] (void *self) { return (reinterpret_cast<XPlaneUiDriver *>(self))->sharedData.panelPowered; },
-        [] (void *self, int v) { (reinterpret_cast<XPlaneUiDriver *>(self))->sharedData.panelPowered = v; });
-
-    sharedData.panelEnabledRef = std::make_unique<xdata::DataRefExport<int>>("avitab/panel_enabled", this,
-        [] (void *self) { return (reinterpret_cast<XPlaneUiDriver *>(self))->sharedData.panelEnabled; },
-        [] (void *self, int v) { (reinterpret_cast<XPlaneUiDriver *>(self))->sharedData.panelEnabled = v; });
-
     sharedData.frameBufferData = data();
     sharedData.frameBufferWidth = width();
     sharedData.frameBufferHeight = height();
@@ -123,8 +115,6 @@ void XPlaneUiDriver::stop() {
     avionicsDevice.reset();
     cockpitPanel.reset();
     sharedData.brightnessRef.reset();
-    sharedData.panelEnabledRef.reset();
-    sharedData.panelPoweredRef.reset();
 }
 
 void XPlaneUiDriver::watchdog() {
