@@ -37,6 +37,19 @@ XPlaneAvionicsDevice::XPlaneAvionicsDevice(XPlaneUiSharedData &sd)
         xplmIsAvionicsBound = (IsAvionicsBoundPtr) XPLMFindSymbol("XPLMIsAvionicsBound");
     }
 
+    devicePoweredRef = std::make_unique<xdata::DataRefExport<int>>("avitab/avionics_device_powered", this,
+        [] (void *self) { return (reinterpret_cast<XPlaneAvionicsDevice *>(self))->devicePowered; },
+        [] (void *self, int v) { (reinterpret_cast<XPlaneAvionicsDevice *>(self))->devicePowered = v; });
+
+    // NB this is a placeholder for future implementation
+    // deviceRotation is an angle in degrees clockwise from vertical. 0 indicates the traditional
+    // Avitab landscape format. Avitab will update its screen size and rendering transformations
+    // when the rotation changes and remains steady for a short time (eg 2s). Internally the
+    // orientation will snap to the nearest of the 4 cardinal axis.
+    deviceRotationRef = std::make_unique<xdata::DataRefExport<int>>("avitab/avionics_device_rotation", this,
+        [] (void *self) { return (reinterpret_cast<XPlaneAvionicsDevice *>(self))->deviceRotation; },
+        [] (void *self, int r) { (reinterpret_cast<XPlaneAvionicsDevice *>(self))->deviceRotation = r; });
+
     supportedRef = std::make_unique<xdata::DataRefExport<int>>("avitab/avionics_device_supported", this,
         [] (void *self) { return reinterpret_cast<XPlaneAvionicsDevice *>(self)->isAvailable() ? 1 : 0; });
 
@@ -44,6 +57,8 @@ XPlaneAvionicsDevice::XPlaneAvionicsDevice(XPlaneUiSharedData &sd)
 
 XPlaneAvionicsDevice::~XPlaneAvionicsDevice() {
     destroy();
+    devicePoweredRef.reset();
+    supportedRef.reset();
 }
 
 void XPlaneAvionicsDevice::onPlaneLoad(const nlohmann::json &cfg) {
@@ -58,14 +73,15 @@ void XPlaneAvionicsDevice::onPlaneLoad(const nlohmann::json &cfg) {
 
     // a completely empty json config indicates the device is not confgured
     bool real_config = cfg.value("from_avitab_json", false);
-    if (real_config) {
+    bool disabled = cfg.value("disabled", false);
+    if (real_config && !disabled) {
         // extract the mandatory and optional fields from the json config
         deviceId = cfg.value("id", "org.teamavitab.avitab");
         deviceName = cfg.value("name", "AviTab");
         deviceWidth = cfg.value("width", 800);
         deviceHeight = cfg.value("height", 480);
-        bool enabled = cfg.value("enabled", false);
-        create(enabled);
+        bool powered = cfg.value("powered", false);
+        create(powered);
     } else {
         destroy();
     }
@@ -76,7 +92,7 @@ bool XPlaneAvionicsDevice::isActive() const {
     return bound;
 }
 
-void XPlaneAvionicsDevice::create(bool forceEnable) {
+void XPlaneAvionicsDevice::create(bool forcePowered) {
     if (!xplmCreateAvionics || !xplmDestroyAvionics) {
         logger::info("Avionics devices not supported: X-Plane 12.4.1 or later is required.");
         return;
@@ -135,9 +151,8 @@ void XPlaneAvionicsDevice::create(bool forceEnable) {
         return;
     }
 
-    if (forceEnable) {
-        common.panelEnabled = 1;
-        common.panelPowered = 1;
+    if (forcePowered) {
+        devicePowered = 1;
     }
 }
 
@@ -153,7 +168,7 @@ void XPlaneAvionicsDevice::onDraw() {
 
     // The device's screen is a persistent framebuffer that X-Plane does not clear between
     // calls, so an explicitly blanked screen is drawn whenever AviTab isn't showing content.
-    if (!common.panelEnabled || !common.panelPowered || !common.isPluginEnabled || (common.glTextureId < 0)) {
+    if (!devicePowered || !common.isPluginEnabled || (common.glTextureId < 0)) {
         XPLMSetGraphicsState(0, 0, 0, 0, 0, 0, 0);
         glClearColor(0, 0, 0, 1);
         glClear(GL_COLOR_BUFFER_BIT);
@@ -175,7 +190,7 @@ void XPlaneAvionicsDevice::onDraw() {
 }
 
 bool XPlaneAvionicsDevice::onClick(int x, int y, XPLMMouseStatus status) {
-    if (!common.panelEnabled || !common.panelPowered || !common.isPluginEnabled) {
+    if (!devicePowered || !common.isPluginEnabled) {
         // A blank screen ignores input, like the cockpit panel. Still release a press
         // that began before it was powered off, so AviTab isn't left with a held button.
         if (status == xplm_MouseUp && common.mousePressed) {
@@ -209,7 +224,7 @@ bool XPlaneAvionicsDevice::onClick(int x, int y, XPLMMouseStatus status) {
 }
 
 bool XPlaneAvionicsDevice::onWheel(int x, int y, int wheel, int clicks) {
-    if (!common.panelEnabled || !common.panelPowered || !common.isPluginEnabled) {
+    if (!devicePowered || !common.isPluginEnabled) {
         return false;
     }
 

@@ -103,6 +103,7 @@ private:
 
     // current map display attributes, updated on each frame
     world::Location swCorner, neCorner;
+    world::Location densitySW, densityNE;
     double mapWidthNM;
     double mapScaleNMperPixel;
 
