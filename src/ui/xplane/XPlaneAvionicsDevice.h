@@ -51,6 +51,12 @@ private:
     std::unique_ptr<xdata::DataRefExport<int>> devicePoweredRef;
     int devicePowered = 0;
 
+    // The rotation angle of the avionics device is exported as X-Plane data refs
+    // which should be written by the integrating aircraft so that Avitab can resize its
+    // canvas in reponse. (NB this is a placeholder for future implementation.)
+    std::unique_ptr<xdata::DataRefExport<int>> deviceRotationRef;
+    int deviceRotation = 0; // 0 indicates traditional landscape orientation, 90 indicates portrait (clockwise), etc
+
     // This lets other plugins know if the avionics device exists.
     std::unique_ptr<xdata::DataRefExport<int>> supportedRef;
 

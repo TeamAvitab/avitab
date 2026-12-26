@@ -41,6 +41,15 @@ XPlaneAvionicsDevice::XPlaneAvionicsDevice(XPlaneUiSharedData &sd)
         [] (void *self) { return (reinterpret_cast<XPlaneAvionicsDevice *>(self))->devicePowered; },
         [] (void *self, int v) { (reinterpret_cast<XPlaneAvionicsDevice *>(self))->devicePowered = v; });
 
+    // NB this is a placeholder for future implementation
+    // deviceRotation is an angle in degrees clockwise from vertical. 0 indicates the traditional
+    // Avitab landscape format. Avitab will update its screen size and rendering transformations
+    // when the rotation changes and remains steady for a short time (eg 2s). Internally the
+    // orientation will snap to the nearest of the 4 cardinal axis.
+    deviceRotationRef = std::make_unique<xdata::DataRefExport<int>>("avitab/avionics_device_rotation", this,
+        [] (void *self) { return (reinterpret_cast<XPlaneAvionicsDevice *>(self))->deviceRotation; },
+        [] (void *self, int r) { (reinterpret_cast<XPlaneAvionicsDevice *>(self))->deviceRotation = r; });
+
     supportedRef = std::make_unique<xdata::DataRefExport<int>>("avitab/avionics_device_supported", this,
         [] (void *self) { return reinterpret_cast<XPlaneAvionicsDevice *>(self)->isAvailable() ? 1 : 0; });
 
